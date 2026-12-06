@@ -16,7 +16,7 @@ export const PALETTES = {
 };
 /** The order a Blend's slides take their colours in, starting from its card's place in the carousel. */
 export const BLEND_ORDER = ["top", "open", "quiz", "words", "called", "personality", "group", "potty"];
-// A Blend's card is liquid glass with white type; each takes one of these bright tints for its word.
+// A Blend's card is glass with light type; each takes one of these bright tints for its word.
 const ACCENTS = ["#ffe14d", "#7dffbf", "#ffd6ea", "#bfe9ff", "#ffd6a0"];
 // The pie's slices, in this order every time, checked for colour-blind separation on a light card; the rest of the chat is grey.
 const SLICES = ["#2b4bff", "#ff4b1f", "#009e86", "#e39b00", "#ff2e93"];

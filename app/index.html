@@ -58,9 +58,11 @@
   .split i.b { background: var(--ac); }
   .split-l { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; margin-top: -6px; }
   .split-l span:last-child { color: var(--ac); }
-  .line.about { font-size: 20px; line-height: 1.2; text-wrap: pretty; }
-  .line.about b { color: var(--ac); font-weight: 800; }
-  .panel .bubble.me { font-size: 17px; line-height: 1.22; padding: 11px 15px; }
+  .duet { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .duet small { font-size: 13px; font-weight: 700; padding: 0 6px; color: var(--ink); }
+  .duet small.me { align-self: flex-end; margin-top: 8px; color: var(--ac); }
+  .duet .bubble { max-width: 86%; font-size: 16.5px; line-height: 1.22; padding: 10px 15px; transform-origin: left bottom; }
+  .duet .bubble.me { transform-origin: right bottom; }
 
   /* 2 and 5. a hero first, alone, then it moves up and the rest list in under it */
   .hero { transition: transform 0.85s cubic-bezier(0.2, 0.85, 0.2, 1); will-change: transform; }
@@ -171,6 +173,14 @@
   .frame .fname { font-size: 40px; font-weight: 800; letter-spacing: -0.04em; line-height: 0.95; overflow-wrap: anywhere; }
   .frame .fk { font-size: 11.5px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; margin-top: auto; opacity: 0.9; }
   .frame .fword { font-size: 46px; font-weight: 800; letter-spacing: -0.045em; line-height: 0.92; white-space: nowrap; }
+  .pie { display: flex; align-items: center; gap: 14px; }
+  .pie svg { flex: none; display: block; }
+  .pie-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 700; line-height: 1.2; }
+  .pie-l div { display: flex; align-items: center; gap: 6px; }
+  .pie-l i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .pie-l span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pie-l b { font-weight: 800; font-variant-numeric: tabular-nums; }
+  #slide > .pie .pie-l { font-size: 16px; gap: 5px; }
   .frame .fsay { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; margin-top: auto; }
   .frame .ftag { margin-top: auto; font-size: 27px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.02; text-wrap: balance; }
   .frame .fstat { font-size: 13.5px; font-weight: 700; }
@@ -222,8 +232,7 @@
     #card { padding: 58px 16px 18px; }
     #slide { gap: 11px; }
     .line { font-size: 19px; }
-    .line.about { font-size: 18px; }
-    .panel .bubble.me { font-size: 15.5px; }
+    .duet .bubble { font-size: 15px; }
     .prows { gap: 7px; }
     .prow .pname { font-size: 26px; }
     .prow.hero .pname { font-size: 50px; }

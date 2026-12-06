@@ -57,7 +57,7 @@ Reply with the app's line and two sentences: what's in it, and that the last sli
 
 A Blend is a short Wrapped of just them and one friend or one group chat, said by them to that friend. The Wrapped's last slide carries five, the group chat of the year first, and a last card, Who else gets a blend, with the people they text most after those. See our Blend opens one inside their private app at once. Sending one is always their step:
 
-- **"Hey Blob, make me a blended Messages Wrapped between me and Sam"**, or "... for the Hacker House chat" (their press on Send it at the end of a Blend, or typed): find the key in `analysis_YEAR.json`'s `blends.stats` (a person by their contact name, a group as `group:<its name>`), make sure `copy.json`'s `blends` has its word or tagline (write it if not, as CARDS.md says), then build it alone in a folder of its own and save it:
+- **"Hey Blob, make me a blended Messages Wrapped between me and Sam"**, or "... for the Hacker House chat" (their press on Send it at the end of a Blend, or typed): find the key in `analysis_YEAR.json`'s `blends.stats` (a person by their contact name, a group as `group:<its name>`), for a person make sure `copy.json`'s `blends` has their word (write it if not, as CARDS.md says), then build it alone in a folder of its own and save it:
 
   ```bash
   OUT="<your Space folder>/blend-<their-first-name>" && mkdir -p "$OUT" && cp -R SKILL/app/. "$OUT/"

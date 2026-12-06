@@ -7,7 +7,7 @@ The deck is always the same nine slides. `analyze.py` counts everything, `finish
   "owner": "Alex",
   "year": 2026,
   "names": { "Samantha Rivera": "Sam" },
-  "open": { "about": "getting the pottery studio its permit, a van for the Baja trip, sourdough failures with Jo, and whose turn it is to host", "standout": "I am one bad email away from moving to a lighthouse and communicating by lamp" },
+  "open": { "received": "if you move to a lighthouse i am coming with you and i am bringing the bad lamp", "standout": "I am one bad email away from moving to a lighthouse and communicating by lamp" },
   "top": { "Sam Rivera": { "label": "gets the bug reports", "quote": "ok it broke again but in a new way" } },
   "called": { "names": ["lexi", "al", "alexander the ok"], "fact": "Jo has merged you and Sam into \"salex\" twice" },
   "quiz": { "text": "Alex did u take my bike", "wrong": ["Jo", "Sam", "Priya"], "line": "march 3, in front of the whole group chat. you gave it a haha" },
@@ -15,7 +15,7 @@ The deck is always the same nine slides. `analyze.py` counts everything, `finish
   "potty": { "on": { "fuck": "the kiln with Sam, parking tickets with Jo", "shit": "sourdough with Jo" }, "roast": "Sam got 212 of these directly. she knows exactly who she is dating" },
   "personality": { "name": "Polite Chaos Agent", "types": "like a butler who lost a bet: perchance, yonder, ope, dang", "mood": "delighted by default, deadpan in the group chat, soft at goodnight" },
   "group": { "awards": { "funniest": ["Priya", "31 hahas, one for \"we are so back (we are not back)\""], "dictator": ["Jo", "900 texts, and 60 of them tell everyone what to do"] } },
-  "blends": { "Sam Rivera": { "word": "debugging", "line": "you're who i text when it breaks in a new way." }, "group:Hacker House": { "tagline": "a group of 8 that plans trips it never takes" } }
+  "blends": { "Sam Rivera": { "word": "debugging", "line": "you're who i text when it breaks in a new way." } }
 }
 ```
 
@@ -57,9 +57,8 @@ Bad: `Your communication style isn't just frequent, it's legendary!`
 
 What each shows, and the slot you write for it. Limits are characters.
 
-1. **Your year in texts** (`open`). Shows the total, then one sentence that starts "mostly about", sent and received, and one text only they would send.
-   - `about` (180): the rest of the sentence after "mostly about": four or five specific things, each with what they were doing about it ("getting the pottery studio its permit, a van for the Baja trip, sourdough failures with Jo, and whose turn it is to host"). Build it from `opener.topics` (words and phrases they use far more than their friends do) and check each against their texts. Things only this person's year had, never one-word categories.
-   - `standout`: one text from `opener.wild`, exactly as written: a single unhinged, very-them text, the kind a friend would screenshot. Not their most common text, not a generic one; a longer one is fine. Skip any that names a third person unkindly.
+1. **Your year in texts** (`open`). Shows the total, sent against received with percentages, and a thread of two bubbles with no names on them: a wild text they got, then a wild text only they would send.
+   - `received`: one text from `opener.wild_received`, exactly as written. `standout`: one from `opener.wild`. Each is a single unhinged text, the kind a friend would screenshot: not their most common text, not a generic one, and a longer one is fine. The slide never says who sent or got them, so pick texts that name no one.
 2. **Your top 5** (`top`). Number one comes out alone, then moves up and the other four list in. Under them: how many people got a text, and the share these five got.
    - For each of the first five in `top_people.people`, keyed by contact name: `label` (30), what that friendship is, in the form "gets the goodnights" or "gets every we should", from their words and sample; and optionally `quote`, one real text of the owner's to them that shows it.
 3. **They call you** (`called`). Up to five names, with who says each.
@@ -78,4 +77,5 @@ What each shows, and the slot you write for it. Limits are characters.
 8. **Group chat of the year** (`group`). The chat's name, size, and awards.
    - `awards`: `min(5, people in the chat)` of these five, each `["Name", "why"]` (why: 70), each to a different member of `group.members`: `funniest`, `clueless` (shown as "Hasn't got a clue"), `punching_bag`, `dictator`, `hater` (shown as "Biggest hater"). With fewer than five people, keep the awards that fit best. Judge from each member's `sample` and `said_about_them` first, the counts second (hahas got, questions asked, times named, texts telling people what to do), and put the evidence in the why. The owner can win one.
 9. **Your blends are ready** (`blends`). A card per Blend to swipe through, the group chat of the year first, each with See our Blend; then Who else gets a blend, which the slide fills in.
-   - For every key in `blends.featured`: a person gets `word` (one word, 16: the relationship in one word, something only the two of them would get), a group gets `tagline` (64), which reads "a group of x that does y". Each may add `line` (110), said by the owner to that friend in the first person, which closes a person's Blend.
+   - For every person in `blends.featured`: `word` (one word, 16: the relationship in one word, something only the two of them would get), and optionally `line` (110), said by the owner to that friend in the first person, which closes their Blend.
+   - A group chat needs nothing written: its card and its Blend's cover show a pie of who sent the chat's texts.

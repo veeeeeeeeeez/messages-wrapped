@@ -62,37 +62,27 @@ A["totals"] = dict(texts=len(msgs), sent=len(mine), received=len(msgs) - len(min
                    words=sum(len(r["text"].split()) for r in txt), days_in_period=span, days_with_no_text=span - len(days),
                    first=str(min(days)) if days else None, last=str(max(days)) if days else None)
 
-# ---- 1. opener: one wild text only this person would send, and what their texts are about that nobody else's are
+# ---- 1. opener: one wild text they got and one wild text only they would send
 content = [r for r in txt if ok(r) and clean(r["text"])]
-others = [r for r in msgs if not r["me"] and r["text"] and ok(r) and clean(r["text"])]
+others = [r for r in msgs if not r["me"] and r["text"] and ok(r) and clean(r["text"]) and not r["sender"].startswith("+") and "@" not in r["sender"]]
 names_low = {w for n in everyone for w in tok(n)}
-mw, tw = C(w for r in content for w in tok(r["text"])), C(w for r in others for w in tok(r["text"]))
-n_mw, n_tw = max(sum(mw.values()), 1), max(sum(tw.values()), 1)
-odds = lambda w: math.log((mw[w] + 5) / n_mw) - math.log((tw[w] + 5) / n_tw)  # how much more this person says a word than their friends do
-allw = mw + tw; n_all = max(sum(allw.values()), 1)
+allw = C(w for r in content + others for w in tok(r["text"])); n_all = max(sum(allw.values()), 1)
 by_guid = {r["guid"]: r for r in msgs}
-landed = C()  # reactions friends gave to a text of mine: a haha counts double
+landed = C()  # reactions a text got from the other side (mine on theirs, theirs on mine): a haha counts double
 for t in taps:
-    if not t["me"] and t["tap"] in (2000, 2003, 2004, 2005) and t["tap_of"] in by_guid and by_guid[t["tap_of"]]["me"]: landed[t["tap_of"]] += 2 if t["tap"] == 2003 else 1
+    target = by_guid.get(t["tap_of"])
+    if target and target["me"] != t["me"] and t["tap"] in (2000, 2003, 2004, 2005): landed[t["tap_of"]] += 2 if t["tap"] == 2003 else 1
 def wildness(r):
     """A one-off text made of words almost nobody texts, more so when it got a reaction. Everyday texts score low on purpose."""
     words = set(tok(r["text"]))
     if len(words) < 5: return -1
     rarest = sorted((-math.log((allw[w] + 1) / n_all) for w in words), reverse=True)[:4]
     return sum(rarest) / 4 + 1.2 * min(landed[r["guid"]], 4)
-wild = sorted((r for r in content if 35 <= len(r["text"]) <= 150 and not re.search(r"\bsorry\b|\bapolog", low(r))), key=wildness, reverse=True)[:80]
+wildest = lambda pool, n: sorted((r for r in pool if 35 <= len(r["text"]) <= 150 and not re.search(r"\bsorry\b|\bapolog", low(r))), key=wildness, reverse=True)[:n]
 A["opener"] = dict(
-    wild=[dict(text=r["text"], to=("the " + r["chat_name"] + " chat") if r["group"] else short(r["chat_name"]), when=when(r), reactions=landed[r["guid"]]) for r in wild],
-    note="standout is one of wild: a single unhinged, very-them text, the kind a friend would screenshot. Not their most common text and not a generic one; longer is fine. Skip any that names a third person unkindly or touches health, money, or work that isn't public.")
-uni = [w for w in mw if mw[w] >= 15 and len(w) > 3 and w not in STOP and w not in names_low and not FLAG.search(w)]
-pm = C(" ".join(p) for r in content for t in [tok(r["text"])] for p in zip(t, t[1:]) if not (set(p) & names_low))
-pt = C(" ".join(p) for r in others for t in [tok(r["text"])] for p in zip(t, t[1:]))
-n_pm, n_pt = max(sum(pm.values()), 1), max(sum(pt.values()), 1)
-podds = lambda p: math.log((pm[p] + 3) / n_pm) - math.log((pt[p] + 3) / n_pt)
-A["opener"]["topics"] = dict(
-    words=[[w, mw[w], tw[w]] for w in sorted(uni, key=odds, reverse=True)[:70]],
-    phrases=[[p, pm[p], pt[p]] for p in sorted((p for p in pm if pm[p] >= 8 and not all(w in STOP for w in p.split())), key=podds, reverse=True)[:60]],
-    note="Each is [it, times you said it, times friends said it], most unusual first. about is one sentence naming four or five specific things this person's texts are about that other people's aren't: a campaign, a place, a project, a running bit, each with what they were doing about it. Never what everyone texts about (food, plans, sleep, class).")
+    wild=[dict(text=r["text"], to=("the " + r["chat_name"] + " chat") if r["group"] else short(r["chat_name"]), when=when(r), reactions=landed[r["guid"]]) for r in wildest(content, 80)],
+    wild_received=[dict(text=r["text"], sender=short(r["sender"]), when=when(r), reactions=landed[r["guid"]]) for r in wildest(others, 80)],
+    note="The cover shows two bubbles as a thread, with no names: received is one of wild_received, standout is one of wild. Each is a single unhinged text, the kind a friend would screenshot; not a common or generic one, and longer is fine. The slide never says who sent or got them, so pick texts that name no one, and skip anything about health, money, or work that isn't public.")
 
 # ---- 2. top people (1:1, no family, no short codes, no bots), by texts sent
 by = {n: dict(sent=sum(1 for r in ms if r["me"]), recv=sum(1 for r in ms if not r["me"])) for n, ms in one.items() if ok_name(n)}
@@ -310,7 +300,7 @@ for k in featured + [n for n in by_total[:12] if n not in featured]:
     if k.startswith("group:"): blends[k] = group_stats(k, False) if k != (ranked_groups[0] if ranked_groups else None) else dict(key=k, same_as="group")
     else: blends[k] = dict(person_stats(k), **({"words": hints(k)["words"], "sample": hints(k)["sample"][:14]} if k in featured and k not in top[:5] else {}))
 A["blends"] = dict(featured=featured, stats=blends, who_else=[dict(key=n, name=short(n), texts=by[n]["sent"] + by[n]["recv"]) for n in by_total if n not in featured][:8],
-                   note="Each featured key needs a word (a person: your relationship in one word) or a tagline (a group: 'a group of x that does y'). People in top_people have their words and sample there.")
+                   note="Each featured person needs a word: the relationship in one word. A group needs nothing written: its card is a pie of who sent its texts. People in top_people have their words and sample there.")
 
 json.dump(A, open(f"{WORK}/data/analysis_{YEAR}.json", "w"), ensure_ascii=False, indent=1, default=str)
 print("analysis written:", {k: (len(v) if hasattr(v, "__len__") else v) for k, v in A.items()})

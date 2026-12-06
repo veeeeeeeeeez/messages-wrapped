@@ -122,6 +122,46 @@ function monthBars(months) {
   });
   return wrap;
 }
+/** Who sent a chat's texts, as a pie with its legend: slices clockwise from the top, biggest first, in tints of the ink. */
+const TINTS = [1, 0.8, 0.62, 0.46, 0.32, 0.2];
+function pie(parts, size = 112) {
+  const total = parts.reduce((sum, [, n]) => sum + n, 0) || 1;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "-50 -50 100 100");
+  svg.setAttribute("width", size);
+  svg.setAttribute("height", size);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Share of the chat's texts: " + parts.map(([name, n]) => `${name} ${Math.round((100 * n) / total)}%`).join(", "));
+  const legend = el("div", "pie-l");
+  const point = (turn, r = 50) => `${(r * Math.sin(turn * 2 * Math.PI)).toFixed(2)} ${(-r * Math.cos(turn * 2 * Math.PI)).toFixed(2)}`;
+  const gap = parts.length > 1 ? 0.004 : 0;
+  let from = 0;
+  parts.forEach(([name, n], i) => {
+    const share = n / total, to = from + share;
+    const pct = share > 0 && share < 0.01 ? "<1%" : Math.round(100 * share) + "%";
+    const path = document.createElementNS(ns, "path");
+    const a = from + gap, b = Math.max(a, to - gap);
+    path.setAttribute("d", share >= 0.999 ? "M0 -50A50 50 0 1 1 0 50A50 50 0 1 1 0 -50Z" : `M0 0L${point(a)}A50 50 0 ${b - a > 0.5 ? 1 : 0} 1 ${point(b)}Z`);
+    path.setAttribute("fill", "currentColor");
+    path.setAttribute("opacity", TINTS[i % TINTS.length]);
+    const title = document.createElementNS(ns, "title");
+    title.textContent = `${name}: ${num(n)} texts, ${pct}`;
+    path.append(title);
+    svg.append(path);
+    const row = el("div", "");
+    const dot = el("i");
+    dot.style.opacity = TINTS[i % TINTS.length];
+    row.append(dot, el("span", "", name), el("b", "", pct));
+    legend.append(row);
+    from = to;
+  });
+  const wrap = el("div", "pie");
+  wrap.append(svg, legend);
+  return wrap;
+}
+const withShare = (n, of) => `${num(n)} (${Math.round((100 * n) / Math.max(of, 1))}%)`;
+
 function confetti() {
   const phone = document.getElementById("phone");
   const burst = el("div", "confetti noshot");
@@ -140,24 +180,24 @@ function confetti() {
 }
 
 export const RENDER = {
-  // 1. how many texts, one sentence on what they were about, sent and received, and one wild text only they would send
-  open(root, s) {
+  // 1. one beat at a time: the total, then sent against received, then a wild text they got, then one only they would send.
+  // The two bubbles carry no names.
+  open(root, s, ctx) {
     root.append(rise(el("div", "kicker", s.kicker)));
-    mega(root, s.texts, 112, 0.1);
-    root.append(rise(el("div", "unit", "texts"), 0.2));
-    const about = rise(el("div", "line about"), 0.4);
-    about.append(el("b", "", "mostly about "), s.about);
-    root.append(about);
-    const split = rise(el("div", "split"), 0.7);
-    const sent = el("i", "a"), received = el("i", "b");
-    split.append(sent, received);
-    const labels = rise(el("div", "split-l"), 0.75);
-    labels.append(el("span", "", `${num(s.sent)} sent`), el("span", "", `${num(s.received)} received`));
+    mega(root, s.texts, 118, 0.1);
+    root.append(rise(el("div", "unit", "texts"), 0.25));
+    const split = rise(el("div", "split"), 1.2);
+    const received = el("i", "a"), sent = el("i", "b");
+    for (const part of [received, sent]) part.style.transition = "flex-grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)";
+    split.append(received, sent);
+    const labels = rise(el("div", "split-l"), 1.5);
+    labels.append(el("span", "", `${withShare(s.received, s.texts)} received`), el("span", "", `${withShare(s.sent, s.texts)} sent`));
     root.append(split, labels);
-    soon(() => { sent.style.flexGrow = s.sent; received.style.flexGrow = s.received; });
-    const panel = rise(el("div", "panel"), 1.1);
-    panel.append(el("div", "kicker", "A text only you would send"), quote(s.standout.text, "bubble me"), el("div", "foot", `to ${s.standout.to}, ${s.standout.when}`));
-    root.append(panel);
+    ctx.timer(() => { received.style.flexGrow = s.received; sent.style.flexGrow = s.sent; }, 1300);
+    const thread = el("div", "duet");
+    thread.append(rise(el("small", "", "you got texts like"), 2.3), rise(el("p", "bubble", s.got), 2.45, "pop"),
+      rise(el("small", "me", "and sent ones only you would"), 3.3), rise(el("p", "bubble me", s.gave), 3.45, "pop"));
+    root.append(thread);
   },
 
   // 2. the top five: number one alone first, then it moves up and the other four list in
@@ -335,7 +375,7 @@ export const RENDER = {
       style(frame, FRAMES[i % FRAMES.length]);
       const name = el("div", "fname", card.name);
       frame.append(el("div", "kicker", "Your blend with"), name);
-      if (card.type === "group") frame.append(el("div", "ftag", card.tagline));
+      if (card.type === "group") frame.append(el("div", "fk", "Who did the talking"), pie(card.pie));
       else frame.append(el("div", "fk", "Your relationship in one word"), el("div", "fword", card.word));
       frame.append(el("div", "fstat", card.stat));
       const see = el("button", "go");
@@ -406,7 +446,7 @@ export const RENDER = {
       const word = rise(el("div", "mega ac", s.word), 0.45, "pop");
       root.append(word);
       fit(word, 84, 36);
-    } else if (s.tagline) root.append(rise(el("div", "said", s.tagline), 0.4));
+    } else if (s.pie) root.append(rise(el("div", "kicker", "Who did the talking"), 0.35), rise(pie(s.pie, 150), 0.45));
     root.append(rise(el("div", "unit", s.stat), 0.7));
   },
   stat(root, s) {
@@ -423,7 +463,8 @@ export const RENDER = {
       const a = el("i", "a"), b = el("i", "b");
       split.append(a, b);
       const labels = rise(el("div", "split-l"), 0.45);
-      labels.append(el("span", "", `${s.split[2]} ${num(s.split[0])}`), el("span", "", `${s.split[3]} ${num(s.split[1])}`));
+      const all = s.split[0] + s.split[1];
+      labels.append(el("span", "", `${s.split[2]} ${withShare(s.split[0], all)}`), el("span", "", `${s.split[3]} ${withShare(s.split[1], all)}`));
       root.append(split, labels);
       soon(() => { a.style.flexGrow = s.split[0]; b.style.flexGrow = s.split[1]; });
     }

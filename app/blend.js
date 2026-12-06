@@ -8,7 +8,7 @@ const chatOf = (name) => (/\bchat$/i.test(name) ? `the ${name.replace(/^the\s+/i
 /** The slides of one Blend. D is the app's data; offset moves where its colours start, so each Blend looks its own. */
 export function blendDeck(b, D, offset = 0) {
   const group = b.type === "group";
-  const slides = [{ kind: "cover", kicker: `${D.owner}'s blend with`, name: b.name, word: b.word, tagline: b.tagline, stat: b.stat }];
+  const slides = [{ kind: "cover", kicker: `${D.owner}'s blend with`, name: b.name, word: b.word, pie: b.pie, stat: b.stat }];
   if (group) {
     if (b.awards?.length) slides.push({ kind: "awards", kicker: `The ${b.name.replace(/^the\s+/i, "")} awards`, awards: b.awards });
     if (b.months?.some((n) => n > 0)) slides.push({ kind: "months", kicker: `${b.name}, month by month`, months: b.months, loudest: "was the loudest", reviver: b.reviver });

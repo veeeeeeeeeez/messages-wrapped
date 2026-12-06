@@ -27,13 +27,15 @@ index = collections.defaultdict(list)
 for c, ms in th.items():
     for i, r in enumerate(ms): index[norm(r["text"])].append((c, i))
 unroll = set()
-def real(text, where, mine=None):
-    """A quoted text has to be in the messages word for word; mine=True means sent by the owner, False means received."""
+def real(text, where, mine=None, peek=True):
+    """A quoted text has to be in the messages word for word; mine=True means sent by the owner, False means received.
+    peek=False keeps it from opening its thread when tapped, for a text shown without names."""
     hits = index.get(norm(text or ""))
     if not hits: err(f'{where}: "{(text or "")[:60]}" is not a text in the messages. Quote texts exactly as written.'); return False
     if mine is not None and not any(th[c][i]["me"] == mine for c, i in hits): err(f'{where}: "{text[:60]}" was not {"sent" if mine else "received"} by {OWNER}.'); return False
     if FLAG.search(text): err(f"{where}: that text should never be on a slide."); return False
-    unroll.add(text); return True
+    if peek: unroll.add(text)
+    return True
 def words(text, where, limit, family_ok=False):
     """A line you wrote: plain, short, kind, and not about family (the potty mouth roast may name who would be shocked)."""
     if not text or not str(text).strip(): err(f"{where}: missing."); return ""
@@ -57,7 +59,7 @@ def secs(s):
 def shuffled(options, seed):
     return sorted(options, key=lambda o: hashlib.sha256((seed + o).encode()).hexdigest())
 
-# ---- the Blends: numbers from the analysis, one word (or one line for a group) from copy.json
+# ---- the Blends: numbers from the analysis; a person's also takes one word from copy.json
 AWARDS = {"funniest": "Funniest", "clueless": "Hasn't got a clue", "punching_bag": "Punching bag", "dictator": "The dictator", "hater": "Biggest hater"}
 def group_awards():
     g, given = A["group"], (spec.get("group") or {}).get("awards") or {}
@@ -91,15 +93,16 @@ def blend(key):
     if key.startswith("group:"):
         top = stats.get("same_as") == "group"
         g = A["group"] if top else stats
-        tagline = words(given.get("tagline"), f"{where} tagline", 64)
-        if tagline and not tagline.lower().startswith("a group of "): err(f'{where}: the tagline reads "a group of x that does y".')
+        ranked = sorted(g["members"], key=lambda m: -m["texts"])
+        pie = [[m["name"], m["texts"]] for m in ranked[:5]]  # who sent the chat's texts: the five who sent most, then everyone else as one slice
+        if len(ranked) > 5: pie.append([f"{len(ranked) - 5} others" if len(ranked) > 6 else ranked[5]["name"], sum(m["texts"] for m in ranked[5:])])
         quiz = next((q for q in g.get("quiz", []) if len({m["name"] for m in g["members"]} - {q["answer"]}) >= 2), None)
         if quiz:
             others = shuffled(sorted({m["name"] for m in g["members"][:8]} - {quiz["answer"]}), quiz["text"])[:2]
             options = shuffled([quiz["answer"]] + others, "o" + quiz["text"])
             quiz = dict(text=quiz["text"], options=options, answer=options.index(quiz["answer"]))
         months = g["months"]
-        return dict(type="group", key=key, name=g["name"], tagline=tagline, texts=g["texts"], people=g["people"], stat=f"{num(g['texts'])} texts, {g['people']} people",
+        return dict(type="group", key=key, name=g["name"], pie=pie, texts=g["texts"], people=g["people"], stat=f"{num(g['texts'])} texts, {g['people']} people",
                     awards=group_awards() if top else stats_awards(g), months=months, only_here=g.get("only_here", [])[:5], quiz=quiz,
                     reviver=g["stats_awards"].get("reviver"), line=words(given["line"], f"{where} line", 110) if given.get("line") else None)
     word = words(given.get("word"), f"{where} word", 16)
@@ -140,18 +143,14 @@ if ONLY:
     print(f"data.json written: the {b['name']} Blend alone. Nothing else of {OWNER}'s is in it.")
     sys.exit(0)
 
-# ---- 1. opener
+# ---- 1. opener: the total, sent and received, and a two-bubble thread with no names on it
 o = spec.get("open") or {}
-about = words(o.get("about"), "open about", 180)
-if about and (len(about) < 60 or about.count(",") < 2): err("open about: one sentence naming four or five specific things, each with what they were doing about it, not a short list of topics.")
-about = re.sub(r"^mostly about\s+", "", about, flags=re.I)
-pool = {norm(x["text"]): x for x in A["opener"]["wild"]}
-found = pool.get(norm(o.get("standout") or ""))
-if not found: err("open standout: pick one of opener.wild, exactly as written: one wild text only they would send, not a common or generic one.")
-else: real(found["text"], "open standout", mine=True)
+def wild(slot, pool, mine):
+    found = {norm(x["text"]): x for x in A["opener"][pool]}.get(norm(o.get(slot) or ""))
+    if not found: err(f"open {slot}: pick one of opener.{pool}, exactly as written: one wild text, not a common or generic one."); return ""
+    return found["text"] if real(found["text"], f"open {slot}", mine=mine, peek=False) else ""
 T = A["totals"]
-slides = [dict(kind="open", kicker=f"Your {YEAR} in texts", texts=T["texts"], sent=T["sent"], received=T["received"], people=T["people"], about=about,
-               standout=dict(text=found["text"], to=found["to"], when=found["when"].lower()) if found else None)]
+slides = [dict(kind="open", kicker=f"Your {YEAR} in texts", texts=T["texts"], sent=T["sent"], received=T["received"], got=wild("received", "wild_received", False), gave=wild("standout", "wild", True))]
 
 # ---- 2. top five
 top5 = A["top_people"]["people"][:5]
@@ -228,7 +227,7 @@ else: slides.append(dict(kind="group", kicker="Group chat of the year", name="No
 
 # ---- 9. your blends are ready: the group chat first, then the rest, then who else could get one
 blends = {k: blend(k) for k in A["blends"]["featured"]}
-cards = [dict(key=k, type=b["type"], name=b["name"], word=b.get("word"), tagline=b.get("tagline"), stat=b["stat"]) for k, b in blends.items() if b]
+cards = [dict(key=k, type=b["type"], name=b["name"], word=b.get("word"), pie=b.get("pie"), stat=b["stat"]) for k, b in blends.items() if b]
 slides.append(dict(kind="blends", kicker="Your blends are ready", cards=cards, more=[dict(name=show(x["key"]), texts=x["texts"]) for x in A["blends"]["who_else"][:6]]))
 
 if len(slides) != 9: err(f"the deck is always nine slides; {len(slides)} could be built. Fix the errors above.")

@@ -371,8 +371,8 @@ export const RENDER = {
       const frame = el("div", "frame");
       style(frame, { fa: ACCENTS[i % ACCENTS.length] });
       const name = el("div", "fname", card.name);
-      frame.append(el("div", "kicker", "Your blend with"), name);
-      if (card.type === "group") frame.append(el("div", "fk", "Who did the talking"), pie(card.pie, 100));
+      frame.append(name);
+      if (card.type === "group") frame.append(el("div", "fk", "Messages sent"), pie(card.pie, 100));
       else frame.append(el("div", "fk", "Your relationship in one word"), el("div", "fword", card.word));
       frame.append(el("div", "fstat", card.stat));
       const see = el("button", "go");
@@ -445,7 +445,7 @@ export const RENDER = {
       fit(word, 84, 36);
     } else if (s.pie) {
       const sheet = rise(el("div", "sheet"), 0.4);
-      sheet.append(el("div", "fk", "Who did the talking"), pie(s.pie, 140));
+      sheet.append(el("div", "fk", "Messages sent"), pie(s.pie, 140));
       root.append(sheet);
     }
     root.append(rise(el("div", "unit", s.stat), 0.7));

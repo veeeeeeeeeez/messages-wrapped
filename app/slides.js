@@ -16,11 +16,11 @@ export const PALETTES = {
 };
 /** The order a Blend's slides take their colours in, starting from its card's place in the carousel. */
 export const BLEND_ORDER = ["top", "open", "quiz", "words", "called", "personality", "group", "potty"];
-// A Blend's card is frosted glass; each takes one of these for its word and its button.
-const ACCENTS = ["#ff4b1f", "#2b4bff", "#009e86", "#e0115f", "#6b2bd9"];
+// A Blend's card is liquid glass with white type; each takes one of these bright tints for its word.
+const ACCENTS = ["#ffe14d", "#7dffbf", "#ffd6ea", "#bfe9ff", "#ffd6a0"];
 // The pie's slices, in this order every time, checked for colour-blind separation on a light card; the rest of the chat is grey.
 const SLICES = ["#2b4bff", "#ff4b1f", "#009e86", "#e39b00", "#ff2e93"];
-const REST = "#8d8799";
+const REST = "#d5d1de";
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 export const el = (tag, cls, text) => {
@@ -385,7 +385,7 @@ export const RENDER = {
     const picked = (ctx.state.picked ??= new Set(s.more.map((m) => m.name)));
     if (s.more.length) {
       const frame = el("div", "frame");
-      style(frame, { fa: "#17131f" });
+      style(frame, { fa: "#ffffff" });
       const picks = el("div", "picks");
       s.more.forEach((m) => {
         const pick = el("button", picked.has(m.name) ? "pick on" : "pick", m.name);

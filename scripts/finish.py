@@ -1,118 +1,245 @@
-"""Messages Wrapped: check the cards you wrote and turn them into the app's data.json.
+"""Messages Wrapped: check the words you wrote and build the app's data.json: always the same nine slides, and the Blends.
 
-Usage: python3 -I finish.py <workdir> <year> <appdir>
-Reads <workdir>/cards.json (see CARDS.md), verifies every quoted text against the real messages,
-adds colours, phone handles for buttons, the thread around each quote, and the facts the Ask box uses.
-Exits 1 and prints what to fix if a quote isn't a real text or breaks a rule; fix cards.json and run again.
+Usage: python3 -I finish.py <workdir> <year> <appdir>                  the Wrapped
+       python3 -I finish.py <workdir> <year> <appdir> --blend "<key>"   one Blend on its own, to share: nothing else is in its data
+Reads <workdir>/copy.json (see CARDS.md) and data/analysis_<year>.json. Every number comes from the analysis; copy.json only
+holds words. Each quoted text is checked against the real messages. Exits 1 and prints what to fix; fix copy.json and run again.
 """
-import collections, datetime, json, os, re, sqlite3, sys
+import collections, datetime, hashlib, json, os, re, subprocess, sys
 
 WORK, YEAR, APP = sys.argv[1], sys.argv[2], sys.argv[3]
-spec = json.load(open(f"{WORK}/cards.json"))
+ONLY = sys.argv[sys.argv.index("--blend") + 1] if "--blend" in sys.argv else None
+spec = json.load(open(f"{WORK}/copy.json"))
 A = json.load(open(f"{WORK}/data/analysis_{YEAR}.json"))
 rows = [json.loads(l) for l in open(f"{WORK}/data/messages_{YEAR}.jsonl")]
 msgs = [r for r in rows if not r["tap"] and r["text"]]
 norm = lambda s: re.sub(r"\s+", " ", s.replace("’", "'").replace("“", '"').replace("”", '"')).strip().lower()
 FAMILY = re.compile(r"\b(mom|mum|mama|mother|dad|papa|father|grandma|grandpa|granny|nana|aunt|auntie|uncle|parents)\b", re.I)
 FLAG = re.compile(r"\bretard|\bn[i1]gg|igger\b|\bfag|\brape|\bslut|\bwhore|\bsuicid", re.I)
-SLOP = re.compile(r"—|\bnot just\b|it's not .{3,40}, it's|\bdelve\b|#\w+", re.I)
-people = spec.get("people", {})  # short name on the cards -> contact name in Messages
-full = lambda short: people.get(short, short)
+SLOP = re.compile(r"—|\bnot just\b|it's not .{3,40}, it's|\bdelve\b|#\w+|!", re.I)
+OWNER = spec.get("owner") or A["owner"]
 errors, warnings = [], []
+err = errors.append
 
 th = collections.defaultdict(list)
 for r in msgs: th[r["chat"]].append(r)
 index = collections.defaultdict(list)
 for c, ms in th.items():
     for i, r in enumerate(ms): index[norm(r["text"])].append((c, i))
-
-# ---- every quoted text must be a real text
-def quotes_of(card):
-    for q in card.get("quotes", []):
-        if not (len(q) > 2 and q[2] == "fact"): yield q[0], "quote"  # ["...", "caption", "fact"] is a fact shown in a bubble, not a text
-    for b in card.get("bars", []):
-        if len(b) > 2 and b[2]: yield b[2], "quote"
-    if card.get("said"): yield card["said"][1], "quote"
-    for b in card.get("bubbles", []):
-        if b[0] != "cap": yield b[1], "bubble"
-    for a in card.get("actions", []): yield None, None
-PALETTES = [["#0e0e10", "#f4ede0", "#ff4b1f", "#2b4bff"], ["#ff7ac6", "#0e0e10", "#ff4b1f", "#ffd23f"], ["#00c2a8", "#0e0e10", "#c6f432", "#2b4bff"],
-            ["#2b4bff", "#f4ede0", "#6b2bd9", "#00c2a8"], ["#ffd23f", "#0e0e10", "#ff4b1f", "#00c2a8"], ["#f4ede0", "#0e0e10", "#ff7ac6", "#c6f432"],
-            ["#6b2bd9", "#f4ede0", "#2b4bff", "#ff7ac6"], ["#c6f432", "#0e0e10", "#00c2a8", "#ff7ac6"], ["#ff4b1f", "#0e0e10", "#ffd23f", "#ff7ac6"]]
-cards = spec.get("cards", [])
-context = {}
 unroll = set()
-for n, card in enumerate(cards):
-    label = f'card {n + 1} "{card.get("kicker", "?")}"'
-    if not card.get("kicker"): errors.append(f"{label}: needs a kicker")
-    card.setdefault("c", PALETTES[n % len(PALETTES)])
-    text = json.dumps(card, ensure_ascii=False)
-    # Family is checked in what you wrote (headings, lines, captions, row labels), not inside quoted texts.
-    yours = [card.get(k, "") for k in ("kicker", "line", "foot", "sub")] + [q[1] for q in card.get("quotes", []) if len(q) > 1]
-    yours += [str(x) for row in card.get("rows", []) for x in row] + [str(card.get("big", ""))]
-    if FAMILY.search(" | ".join(map(str, yours))): errors.append(f"{label}: mentions family. Leave family out of the cards.")
-    if FLAG.search(text): errors.append(f"{label}: has a slur or a line that should never be on a card.")
-    for field in ("line", "foot", "sub"):
-        if card.get(field) and SLOP.search(card[field]): errors.append(f"{label}: {field} reads as AI writing (em dash, 'not just', hashtag). Rewrite it plainly.")
-    if card.get("line") and len(card["line"]) > 150: warnings.append(f"{label}: line is long ({len(card['line'])} characters); aim under 120.")
-    for q, kind in quotes_of(card):
-        if q is None: continue
-        if norm(q) not in index: errors.append(f"{label}: \"{q[:60]}\" is not a text in the messages. Quote texts exactly as written.")
-        elif kind == "quote": unroll.add(q)
-    for a in card.get("actions", []):
-        for name in a[1]:
-            if FAMILY.search(full(name)): errors.append(f"{label}: no action buttons to family.")
-    if card.get("guess") and not (card.get("said") and card.get("big")): errors.append(f"{label}: a quiz needs said, guess and big (the answer).")
-pairs = spec.get("pairs", [])
-for p in pairs:
-    for q in p.get("said", []):
-        if norm(q) not in index: errors.append(f'pair {" & ".join(p["names"])}: "{q[:60]}" is not a real text.')
-        else: unroll.add(q)
-keeps = [c for c in cards if c.get("keep")]
-groups = {c.get("g") for c in cards if c.get("g")}
-if not any(c.get("end") for c in cards): cards.append({"keep": True, "end": True, "c": PALETTES[6], "kicker": "That's this cut"})
-if len(groups) < 12: warnings.append(f"only {len(groups)} groups of cards besides the kept ones; aim for 16 or more so Generate new has something new.")
-if errors:
-    print("FIX THESE, then run finish.py again:\n- " + "\n- ".join(errors)); sys.exit(1)
+def real(text, where, mine=None):
+    """A quoted text has to be in the messages word for word; mine=True means sent by the owner, False means received."""
+    hits = index.get(norm(text or ""))
+    if not hits: err(f'{where}: "{(text or "")[:60]}" is not a text in the messages. Quote texts exactly as written.'); return False
+    if mine is not None and not any(th[c][i]["me"] == mine for c, i in hits): err(f'{where}: "{text[:60]}" was not {"sent" if mine else "received"} by {OWNER}.'); return False
+    if FLAG.search(text): err(f"{where}: that text should never be on a slide."); return False
+    unroll.add(text); return True
+def words(text, where, limit, family_ok=False):
+    """A line you wrote: plain, short, kind, and not about family (the potty mouth roast may name who would be shocked)."""
+    if not text or not str(text).strip(): err(f"{where}: missing."); return ""
+    text = str(text).strip()
+    if len(text) > limit: err(f"{where}: {len(text)} characters; keep it under {limit}.")
+    if SLOP.search(text): err(f"{where}: reads as AI writing (em dash, 'not just', hashtag, exclamation mark). Rewrite it plainly.")
+    if where.startswith("personality") and re.search(r"\d", text): err(f"{where}: no numbers. Say how they type and what it feels like; the slide shows the numbers itself.")
+    if FLAG.search(text): err(f"{where}: has a word that should never be on a slide.")
+    if not family_ok and FAMILY.search(text): err(f"{where}: mentions family. Leave family out.")
+    return text
+names = spec.get("names", {})
+short_of = {p["name"]: p["short"] for p in A["top_people"]["people"]}
+for k, v in A["blends"]["stats"].items():
+    if v.get("name") and not k.startswith("group:"): short_of[k] = v["name"]
+show = lambda full: names.get(full) or short_of.get(full) or full.split()[0]
+rename = lambda shown: next((v for k, v in names.items() if short_of.get(k) == shown), shown)  # a member shown by first name in the analysis
+num = lambda n: f"{n:,}"
+def secs(s):
+    if s is None: return None
+    return f"{max(1, round(s))} sec" if s < 90 else f"{round(s / 60)} min" if s < 5400 else f"{round(s / 3600)} hr"
+def shuffled(options, seed):
+    return sorted(options, key=lambda o: hashlib.sha256((seed + o).encode()).hexdigest())
 
-# ---- the thread around each quote
-BAD = re.compile(FLAG.pattern + r"|^https?://|" + FAMILY.pattern, re.I)
-short_of = {v: k for k, v in people.items()}
-for q in unroll:
-    c, i = index[norm(q)][0]; ms = th[c]; r = ms[i]
-    win = [x for x in ms[max(0, i - 3):i + 4] if abs(x["ts"] - r["ts"]) < 6 * 3600]; k = win.index(r)
-    who = lambda x: "me" if x["me"] else short_of.get(x["sender"], x["sender"]).split()[0]
-    entry = {"chat": "group chat" if r["group"] else short_of.get(r["chat_name"], r["chat_name"]), "when": datetime.datetime.fromtimestamp(r["ts"]).strftime("%b %-d, %-I:%M %p"), "before": [], "after": []}
-    cut = 0
-    for key, part in (("before", win[:k]), ("after", win[k + 1:])):
-        for x in part:
-            if BAD.search(x["text"]): cut += 1
-            else: entry[key].append([who(x), x["text"][:220]])
-    if cut: entry["cut"] = cut
-    if entry["before"] or entry["after"]: context[q] = entry
+# ---- the Blends: numbers from the analysis, one word (or one line for a group) from copy.json
+AWARDS = {"funniest": "Funniest", "clueless": "Hasn't got a clue", "punching_bag": "Punching bag", "dictator": "The dictator", "hater": "Biggest hater"}
+def group_awards():
+    g, given = A["group"], (spec.get("group") or {}).get("awards") or {}
+    members = {rename(m["name"]) for m in g["members"]} | {m["name"] for m in g["members"]}
+    need = min(5, g["people"])
+    out = []
+    for key, label in AWARDS.items():
+        if key not in given: continue
+        pick = given[key]
+        if not (isinstance(pick, list) and len(pick) == 2): err(f'group award {key}: write ["Name", "why"].'); continue
+        if pick[0] not in members: err(f"group award {key}: {pick[0]} isn't in {g['name']}. Members: {', '.join(sorted(members))}.")
+        out.append(dict(label=label, name=pick[0], why=words(pick[1], f"group award {key}", 70)))
+    extra = set(given) - set(AWARDS)
+    if extra: err(f"group awards: unknown {sorted(extra)}. The five are {list(AWARDS)}.")
+    if len(out) != need: err(f"group awards: {g['name']} has {g['people']} people, so give exactly {need} of the five awards; you gave {len(out)}.")
+    if len({a["name"] for a in out}) != len(out): err("group awards: one person can't win two. Give each award to someone different.")
+    return out
+def stats_awards(g):
+    s, share = g["stats_awards"], {m["name"]: m for m in g["members"]}
+    pct = lambda m: f"{num(m['texts'])} texts, {max(1, round(100 * m['share']))}% of the chat"
+    out = []
+    if s.get("main"): out.append(dict(label="Main character", name=s["main"], why=pct(share[s["main"]])))
+    if s.get("funniest"): out.append(dict(label="Funniest", name=s["funniest"][0], why=f"{num(s['funniest'][1])} hahas on their texts"))
+    if s.get("duo"): out.append(dict(label="The duo", name=" & ".join(s["duo"][0]), why=f"{num(s['duo'][1])} back-and-forths within 5 minutes"))
+    if s.get("reviver"): out.append(dict(label="Brings it back to life", name=s["reviver"][0], why=f"revived the chat {num(s['reviver'][1])} times after 6 hours of quiet"))
+    return out
+def blend(key):
+    stats, given = A["blends"]["stats"].get(key), (spec.get("blends") or {}).get(key) or {}
+    if not stats: err(f"blend {key}: not in the analysis. Keys: {list(A['blends']['stats'])}."); return None
+    where = f"blend {key}"
+    if key.startswith("group:"):
+        top = stats.get("same_as") == "group"
+        g = A["group"] if top else stats
+        tagline = words(given.get("tagline"), f"{where} tagline", 64)
+        if tagline and not tagline.lower().startswith("a group of "): err(f'{where}: the tagline reads "a group of x that does y".')
+        quiz = next((q for q in g.get("quiz", []) if len({m["name"] for m in g["members"]} - {q["answer"]}) >= 2), None)
+        if quiz:
+            others = shuffled(sorted({m["name"] for m in g["members"][:8]} - {quiz["answer"]}), quiz["text"])[:2]
+            options = shuffled([quiz["answer"]] + others, "o" + quiz["text"])
+            quiz = dict(text=quiz["text"], options=options, answer=options.index(quiz["answer"]))
+        months = g["months"]
+        return dict(type="group", key=key, name=g["name"], tagline=tagline, texts=g["texts"], people=g["people"], stat=f"{num(g['texts'])} texts, {g['people']} people",
+                    awards=group_awards() if top else stats_awards(g), months=months, only_here=g.get("only_here", [])[:5], quiz=quiz,
+                    reviver=g["stats_awards"].get("reviver"), line=words(given["line"], f"{where} line", 110) if given.get("line") else None)
+    word = words(given.get("word"), f"{where} word", 16)
+    if word and len(word.split()) > 1: err(f"{where}: one word, not {len(word.split())}.")
+    out = {k: v for k, v in stats.items() if k not in ("words", "sample")}
+    out.update(type="person", name=show(key), word=word, stat=f"{num(stats['texts'])} texts this year",
+               my_reply=secs(stats["my_reply_s"]), their_reply=secs(stats["their_reply_s"]), line=words(given["line"], f"{where} line", 110) if given.get("line") else None)
+    return out
 
-# ---- where each button's draft goes
-handles = {}
-wanted = {name for c in cards for a in c.get("actions", []) for name in a[1]} | {name for c in cards if c.get("share") for name in c["share"][0]} | {name for p in pairs for name in p["names"]}
-try:
-    db = sqlite3.connect("file:" + os.path.expanduser("~/Library/Messages/chat.db") + "?mode=ro", uri=True)
-    ident = {r[0]: r[1] for r in db.execute("select rowid,chat_identifier from chat")}
-    for name in wanted:
-        chats = collections.Counter(r["chat"] for r in msgs if r["chat_name"] == full(name) and not r["group"])
-        if chats: handles[name] = ident.get(chats.most_common(1)[0][0])
-        else: warnings.append(f"no 1:1 thread found for {name}; its button will say no number saved.")
-except Exception as e:
-    warnings.append(f"couldn't read handles: {e}")
+def context_for(quotes):
+    """The few texts around each quote, for the sheet that opens when it's tapped."""
+    BAD = re.compile(FLAG.pattern + r"|^https?://|" + FAMILY.pattern, re.I)
+    out = {}
+    for q in quotes:
+        c, i = index[norm(q)][0]; ms = th[c]; r = ms[i]
+        win = [x for x in ms[max(0, i - 3):i + 4] if abs(x["ts"] - r["ts"]) < 6 * 3600]; k = win.index(r)
+        who = lambda x: "me" if x["me"] else show(x["sender"])
+        entry = {"chat": "group chat" if r["group"] else show(r["chat_name"]), "when": datetime.datetime.fromtimestamp(r["ts"]).strftime("%b %-d, %-I:%M %p"), "before": [], "after": []}
+        cut = 0
+        for part_key, part in (("before", win[:k]), ("after", win[k + 1:])):
+            for x in part:
+                if BAD.search(x["text"]): cut += 1
+                else: entry[part_key].append([who(x), x["text"][:220]])
+        if cut: entry["cut"] = cut
+        if entry["before"] or entry["after"]: out[q] = entry
+    return out
+def write(data):
+    os.makedirs(APP, exist_ok=True)
+    json.dump(data, open(f"{APP}/data.json", "w"), ensure_ascii=False)
 
-# ---- what the Ask box may know: counts only, no family, nothing about who is neglected
-facts = {"period": f'{A["totals"]["first"]} to {A["totals"]["last"]}', "totals": {k: v for k, v in A["totals"].items() if k != "by_month"},
-         "top_people": [{"name": short_of.get(p["name"], p["name"]), "sent": p["sent"], "received": p["received"]} for p in A["top_people"][:10]],
-         "what_they_call_me": [[c["name"], c["times"]] for c in A["what_they_call_me"]], "words_only_i_say": [[w["word"], w["sent"], w["received"]] for w in A["words_only_i_say"][:15]],
-         "curses": [[c["word"], c["times"]] for c in A["curses"]["words"]], "coming": {k: A["coming"][k] for k in ("times_said", "median_minutes", "within_5_min")},
-         "group_chats": A["group_chats"][:8], "themes": {k: {"times": v["times"], "to": v["to"][:3]} for k, v in A["themes"].items()}, "moods_pct": spec.get("moods", {})}
+if ONLY:
+    b = blend(ONLY)
+    if errors: print("FIX THESE, then run finish.py again:\n- " + "\n- ".join(errors)); sys.exit(1)
+    invite = None
+    try: invite = (json.loads(subprocess.run(["blob", "platform", "getYourInviteLink"], capture_output=True, text=True, timeout=20).stdout).get("link") or {}).get("link")
+    except Exception: pass
+    write({"status": "ready", "owner": OWNER, "year": int(YEAR), "only": ONLY, "blends": {ONLY: b}, "invite": invite or "https://blob.cloud", "slides": [], "context": {}, "facts": {}})
+    print(f"data.json written: the {b['name']} Blend alone. Nothing else of {OWNER}'s is in it.")
+    sys.exit(0)
 
-out = {"status": "ready", "owner": spec.get("owner", A["owner"]), "year": int(YEAR), "cards": cards, "pairs": pairs, "facts": facts, "handles": handles, "context": context}
-os.makedirs(APP, exist_ok=True)
-json.dump(out, open(f"{APP}/data.json", "w"), ensure_ascii=False)
-print(f"data.json written: {len(cards)} cards ({len(keeps)} kept, {len(groups)} groups), {len(pairs)} pairs, {len(context)} threads, {len(handles)} handles")
+# ---- 1. opener
+o = spec.get("open") or {}
+about = words(o.get("about"), "open about", 180)
+if about and (len(about) < 60 or about.count(",") < 2): err("open about: one sentence naming four or five specific things, each with what they were doing about it, not a short list of topics.")
+about = re.sub(r"^mostly about\s+", "", about, flags=re.I)
+pool = {norm(x["text"]): x for x in A["opener"]["wild"]}
+found = pool.get(norm(o.get("standout") or ""))
+if not found: err("open standout: pick one of opener.wild, exactly as written: one wild text only they would send, not a common or generic one.")
+else: real(found["text"], "open standout", mine=True)
+T = A["totals"]
+slides = [dict(kind="open", kicker=f"Your {YEAR} in texts", texts=T["texts"], sent=T["sent"], received=T["received"], people=T["people"], about=about,
+               standout=dict(text=found["text"], to=found["to"], when=found["when"].lower()) if found else None)]
+
+# ---- 2. top five
+top5 = A["top_people"]["people"][:5]
+given = spec.get("top") or {}
+rows5 = []
+for p in top5:
+    g = given.get(p["name"]) or given.get(p["short"]) or {}
+    row = dict(name=show(p["name"]), texts=p["sent"], label=words(g.get("label"), f"top label for {p['short']}", 30))
+    if g.get("quote") and real(g["quote"], f"top quote for {p['short']}", mine=True): row["quote"] = g["quote"]
+    rows5.append(row)
+slides.append(dict(kind="top", kicker="Your top 5", people=rows5, got_a_text=A["top_people"]["got_a_text"], share=A["top_people"]["top5_share"]))
+
+# ---- 3. what they call you
+c = spec.get("called") or {}
+known = {x["name"]: x for x in A["what_they_call_me"]}
+picked = []
+for n in (c.get("names") or [])[:5]:
+    x = known.get(n.lower())
+    if not x: err(f'called: "{n}" isn\'t in what_they_call_me.'); continue
+    (first, k), rest = x["top"][0], x["top"][1:]
+    first = rename(first)
+    who = f"only {first}" if k == x["times"] else f"mostly {first}" if k * 2 > x["times"] else f"{first}, {rename(rest[0][0])} and more" if rest else first
+    picked.append(dict(name=n.lower(), times=x["times"], who=who))
+if len(A["what_they_call_me"]) >= 3 and len(picked) < 3: err("called: pick three to five names.")
+slides.append(dict(kind="called", kicker="They call you", names=sorted(picked, key=lambda x: -x["times"]), fact=words(c.get("fact"), "called fact", 120)))
+
+# ---- 4. intermission: who texted you this?
+q = spec.get("quiz") or {}
+cand = {norm(x["text"]): x for x in A["quiz"]["texts"]}
+hit = cand.get(norm(q.get("text") or ""))
+if not hit: err("quiz: text has to be one of quiz.texts, exactly as written.")
+else:
+    real(hit["text"], "quiz text", mine=False)
+    answer = show(hit["sender"])
+    wrong = [w for w in dict.fromkeys(q.get("wrong") or []) if w != answer]
+    if len(wrong) != 3: err(f"quiz: three wrong answers, all different, none of them {answer}.")
+    options = shuffled([answer] + wrong, hit["text"])
+    slides.append(dict(kind="quiz", kicker="Who texted you this?", said=hit["text"], options=options, answer=options.index(answer), name=answer,
+                       line=words(q.get("line"), "quiz line", 110)))
+
+# ---- 5. words only you say
+w = spec.get("words") or {}
+have = {x["word"]: x for x in A["words_only_i_say"]}
+wl = []
+for word in (w.get("words") or [])[:5]:
+    x = have.get(word.lower())
+    if not x: err(f'words: "{word}" isn\'t in words_only_i_say.'); continue
+    quote = (w.get("quotes") or {}).get(word) or next((e for e in x["examples"] if len(e) < 60), None)
+    row = dict(word=x["word"], sent=x["sent"], received=x["received"])
+    if quote and real(quote, f"words quote for {word}", mine=True): row["quote"] = quote
+    wl.append(row)
+if len(wl) != 5 and len(A["words_only_i_say"]) >= 5: err("words: pick exactly five.")
+slides.append(dict(kind="words", kicker="Words only you say", words=wl, line=words(w.get("line"), "words line", 110)))
+
+# ---- 6. potty mouth
+p = spec.get("potty") or {}
+cw = A["curses"]["words"][:4]
+slides.append(dict(kind="potty", kicker="Potty mouth", texts=A["curses"]["texts_with_a_curse"], one_in=max(1, round(A["curses"]["texts"] / max(A["curses"]["texts_with_a_curse"], 1))),
+                   words=[dict(word=x["word"], times=x["times"], on=words((p.get("on") or {}).get(x["word"]), f"potty on for {x['word']}", 48)) for x in cw],
+                   roast=words(p.get("roast"), "potty roast", 110, family_ok=True)))
+
+# ---- 7. texting personality
+P = A["personality"]
+me = spec.get("personality") or {}
+name = words(me.get("name"), "personality name", 28)
+if name and len(name.split()) > 4: err("personality name: two to four words.")
+slides.append(dict(kind="personality", kicker="Your texting personality", name=name, types=words(me.get("types"), "personality types", 72), mood=words(me.get("mood"), "personality mood", 72),
+                   you_reply=P["you_reply_pct"], they_reply=P["they_reply_pct"], reply=secs(P["reply_median_s"]), hours=P["hours"], peak_hour=P["peak_hour"]))
+
+# ---- 8. group chat of the year
+g = A.get("group")
+if g: slides.append(dict(kind="group", kicker="Group chat of the year", name=g["name"], texts=g["texts"], people=g["people"], awards=group_awards()))
+else: slides.append(dict(kind="group", kicker="Group chat of the year", name="None", texts=0, people=0, awards=[], line="you kept it one on one all year"))
+
+# ---- 9. your blends are ready: the group chat first, then the rest, then who else could get one
+blends = {k: blend(k) for k in A["blends"]["featured"]}
+cards = [dict(key=k, type=b["type"], name=b["name"], word=b.get("word"), tagline=b.get("tagline"), stat=b["stat"]) for k, b in blends.items() if b]
+slides.append(dict(kind="blends", kicker="Your blends are ready", cards=cards, more=[dict(name=show(x["key"]), texts=x["texts"]) for x in A["blends"]["who_else"][:6]]))
+
+if len(slides) != 9: err(f"the deck is always nine slides; {len(slides)} could be built. Fix the errors above.")
+if errors: print("FIX THESE, then run finish.py again:\n- " + "\n- ".join(errors)); sys.exit(1)
+
+# ---- what the Ask box may know: counts only, no family
+facts = {"period": f'{T["first"]} to {T["last"]}', "totals": T,
+         "top_people": [{"name": show(x["name"]), "sent": x["sent"], "received": x["received"]} for x in A["top_people"]["people"][:10]],
+         "what_they_call_me": [[x["name"], x["times"]] for x in A["what_they_call_me"]], "words_only_i_say": [[x["word"], x["sent"], x["received"]] for x in A["words_only_i_say"][:15]],
+         "curses": [[x["word"], x["times"]] for x in A["curses"]["words"]], "personality": {k: v for k, v in P.items() if k not in ("note", "hours")},
+         "group_chats": A["group_chats"]["list"][:8]}
+write({"status": "ready", "owner": OWNER, "year": int(YEAR), "slides": slides, "blends": blends, "facts": facts, "context": context_for(unroll)})
+print(f"data.json written: {len(slides)} slides, {len(blends)} blends, {len(unroll)} quotes with their threads")
 if warnings: print("Worth a look:\n- " + "\n- ".join(warnings))

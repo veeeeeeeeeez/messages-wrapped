@@ -12,18 +12,15 @@ export const PALETTES = {
   potty: { a: "#e8202e", b: "#ff5a1f", c: "#a30f4a", ink: "#fff0e6", paper: "#3d0508", ac: "#ffd23f", onac: "#141216", ac2: "#ffb3d1" },
   personality: { a: "#0b5fe0", b: "#00a99d", c: "#3a2bd9", ink: "#f2fbff", paper: "#06202e", ac: "#7dffbf", onac: "#06202e", ac2: "#ffe14d" },
   group: { a: "#ffd400", b: "#ff9e1f", c: "#fff06b", ink: "#1a1033", paper: "#fff6c9", ac: "#e0115f", onac: "#ffffff", ac2: "#5b1cff", inky: true },
-  blends: { a: "#1b1040", b: "#3a0d6e", c: "#10246b", ink: "#f4efe6", paper: "#121214", ac: "#ff7ac6", onac: "#141216", ac2: "#c6f432" },
+  blends: { a: "#ff2e93", b: "#7a2bff", c: "#00b7ff", ink: "#fff8f0", paper: "#2a0b4f", ac: "#ffe14d", onac: "#141216", ac2: "#c6f432" },
 };
 /** The order a Blend's slides take their colours in, starting from its card's place in the carousel. */
 export const BLEND_ORDER = ["top", "open", "quiz", "words", "called", "personality", "group", "potty"];
-const FRAMES = [
-  { fa: "#ff4b1f", fb: "#ff2e93", fc: "#ffd23f", fc2: "#6b2bd9", fi: "#fff6e6", fp: "#3a0d12" },
-  { fa: "#2b4bff", fb: "#6b2bd9", fc: "#00d5ff", fc2: "#ff4bd8", fi: "#f4f1ff", fp: "#120b3d" },
-  { fa: "#c6f432", fb: "#3be0b2", fc: "#f4ff61", fc2: "#00a2ff", fi: "#0f1f14", fp: "#eaffc2" },
-  { fa: "#ff7ac6", fb: "#ff9e6b", fc: "#ffe14d", fc2: "#ff4b8b", fi: "#2a0620", fp: "#ffe9f4" },
-  { fa: "#6b2bd9", fb: "#c026ff", fc: "#ff4bd8", fc2: "#2b4bff", fi: "#fbefff", fp: "#2a0b4f" },
-];
-const WHO_ELSE = { fa: "#f4efe6", fb: "#e6dccb", fc: "#ffffff", fc2: "#ffd23f", fi: "#17131f", fp: "#f4efe6" };
+// A Blend's card is frosted glass; each takes one of these for its word and its button.
+const ACCENTS = ["#ff4b1f", "#2b4bff", "#009e86", "#e0115f", "#6b2bd9"];
+// The pie's slices, in this order every time, checked for colour-blind separation on a light card; the rest of the chat is grey.
+const SLICES = ["#2b4bff", "#ff4b1f", "#009e86", "#e39b00", "#ff2e93"];
+const REST = "#8d8799";
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 export const el = (tag, cls, text) => {
@@ -122,36 +119,36 @@ function monthBars(months) {
   });
   return wrap;
 }
-/** Who sent a chat's texts, as a pie with its legend: slices clockwise from the top, biggest first, in tints of the ink. */
-const TINTS = [1, 0.8, 0.62, 0.46, 0.32, 0.2];
-function pie(parts, size = 112) {
+/** Who sent a chat's texts, as a pie with its legend: slices clockwise from the top, biggest first, on a white card. */
+function pie(parts, size = 124) {
   const total = parts.reduce((sum, [, n]) => sum + n, 0) || 1;
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "-50 -50 100 100");
+  svg.setAttribute("viewBox", "-52 -52 104 104");
   svg.setAttribute("width", size);
   svg.setAttribute("height", size);
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", "Share of the chat's texts: " + parts.map(([name, n]) => `${name} ${Math.round((100 * n) / total)}%`).join(", "));
   const legend = el("div", "pie-l");
-  const point = (turn, r = 50) => `${(r * Math.sin(turn * 2 * Math.PI)).toFixed(2)} ${(-r * Math.cos(turn * 2 * Math.PI)).toFixed(2)}`;
-  const gap = parts.length > 1 ? 0.004 : 0;
+  const point = (turn) => `${(50 * Math.sin(turn * 2 * Math.PI)).toFixed(2)} ${(-50 * Math.cos(turn * 2 * Math.PI)).toFixed(2)}`;
   let from = 0;
   parts.forEach(([name, n], i) => {
     const share = n / total, to = from + share;
     const pct = share > 0 && share < 0.01 ? "<1%" : Math.round(100 * share) + "%";
+    const color = i < SLICES.length && !/ others$/.test(name) ? SLICES[i] : REST;
     const path = document.createElementNS(ns, "path");
-    const a = from + gap, b = Math.max(a, to - gap);
-    path.setAttribute("d", share >= 0.999 ? "M0 -50A50 50 0 1 1 0 50A50 50 0 1 1 0 -50Z" : `M0 0L${point(a)}A50 50 0 ${b - a > 0.5 ? 1 : 0} 1 ${point(b)}Z`);
-    path.setAttribute("fill", "currentColor");
-    path.setAttribute("opacity", TINTS[i % TINTS.length]);
+    path.setAttribute("d", share >= 0.999 ? "M0 -50A50 50 0 1 1 0 50A50 50 0 1 1 0 -50Z" : `M0 0L${point(from)}A50 50 0 ${share > 0.5 ? 1 : 0} 1 ${point(to)}Z`);
+    path.setAttribute("fill", color);
+    path.setAttribute("stroke", "#fff");
+    path.setAttribute("stroke-width", "2");
+    path.setAttribute("stroke-linejoin", "round");
     const title = document.createElementNS(ns, "title");
     title.textContent = `${name}: ${num(n)} texts, ${pct}`;
     path.append(title);
     svg.append(path);
     const row = el("div", "");
     const dot = el("i");
-    dot.style.opacity = TINTS[i % TINTS.length];
+    dot.style.background = color;
     row.append(dot, el("span", "", name), el("b", "", pct));
     legend.append(row);
     from = to;
@@ -372,10 +369,10 @@ export const RENDER = {
     const style = (frame, colors) => Object.entries(colors).forEach(([key, value]) => frame.style.setProperty("--" + key, value));
     s.cards.forEach((card, i) => {
       const frame = el("div", "frame");
-      style(frame, FRAMES[i % FRAMES.length]);
+      style(frame, { fa: ACCENTS[i % ACCENTS.length] });
       const name = el("div", "fname", card.name);
       frame.append(el("div", "kicker", "Your blend with"), name);
-      if (card.type === "group") frame.append(el("div", "fk", "Who did the talking"), pie(card.pie));
+      if (card.type === "group") frame.append(el("div", "fk", "Who did the talking"), pie(card.pie, 100));
       else frame.append(el("div", "fk", "Your relationship in one word"), el("div", "fword", card.word));
       frame.append(el("div", "fstat", card.stat));
       const see = el("button", "go");
@@ -388,7 +385,7 @@ export const RENDER = {
     const picked = (ctx.state.picked ??= new Set(s.more.map((m) => m.name)));
     if (s.more.length) {
       const frame = el("div", "frame");
-      style(frame, WHO_ELSE);
+      style(frame, { fa: "#17131f" });
       const picks = el("div", "picks");
       s.more.forEach((m) => {
         const pick = el("button", picked.has(m.name) ? "pick on" : "pick", m.name);
@@ -446,7 +443,11 @@ export const RENDER = {
       const word = rise(el("div", "mega ac", s.word), 0.45, "pop");
       root.append(word);
       fit(word, 84, 36);
-    } else if (s.pie) root.append(rise(el("div", "kicker", "Who did the talking"), 0.35), rise(pie(s.pie, 150), 0.45));
+    } else if (s.pie) {
+      const sheet = rise(el("div", "sheet"), 0.4);
+      sheet.append(el("div", "fk", "Who did the talking"), pie(s.pie, 140));
+      root.append(sheet);
+    }
     root.append(rise(el("div", "unit", s.stat), 0.7));
   },
   stat(root, s) {

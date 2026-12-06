@@ -1,4 +1,4 @@
-// Sharing a slide as a picture, asking about a slide, and opening the texts around a quote.
+// Sharing a slide as a picture, and opening the texts around a quote.
 import { D } from "./store.js";
 
 const el = (tag, cls, text) => {
@@ -74,63 +74,12 @@ async function share(phone, title) {
   }
 }
 
-const system = () => `You answer questions about ${D.owner || "the user"}'s texting stats inside their Messages Wrapped.
-Answer only from FACTS and CARD below. If they don't cover the question, say so in one line and tell them to tap "Ask Blob in chat", which can read the texts themselves.
-Hard rule: never bring up or imply a strained, faded, or bad relationship with anyone, never say anything unflattering about family, and don't rank who they neglect. Keep it about friends and what's funny.
-Voice: talk to them as "you", short, casual, dry, a little bit of a roast. No em dashes, no "not X, it's Y", no hashtags, no lists unless asked. Under 70 words.`;
-
-function sheet(card) {
-  const node = document.getElementById("sheet");
-  node.replaceChildren();
-  const close = () => node.classList.remove("on");
-  const head = el("div", "sheet-head");
-  const done = el("button", "", "Close");
-  done.type = "button";
-  done.addEventListener("click", close);
-  head.append(el("strong", "", "Ask about: " + card.kicker), done);
-  const answer = el("div", "answer", "Ask anything about this card. Who else, why, by month, by person.");
-  const form = el("form");
-  const input = el("input");
-  input.placeholder = "Who else do I say this to?";
-  input.setAttribute("aria-label", "Your question");
-  const send = el("button", "", "Ask");
-  form.append(input, send);
-  const chat = el("button", "chat", "Ask Blob in chat instead");
-  chat.type = "button";
-  chat.addEventListener("click", () => {
-    const question = input.value.trim() || "tell me more";
-    if (window.blob?.ask) window.blob.ask(`About my Messages Wrapped card "${card.kicker}": ${question}`);
-    else toast("Open beside a Blob chat");
-  });
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const question = input.value.trim();
-    if (!question) return;
-    answer.textContent = "Thinking";
-    try {
-      if (!window.blob?.complete) throw new Error("Asking works when this is open in Blob.");
-      const { p, answer, options, ask: _ask, ...shown } = card;
-      answer.textContent = await window.blob.complete({
-        system: `${system()}\n\nCARD: ${JSON.stringify(shown)}\n\nFACTS: ${JSON.stringify(D.facts)}`,
-        messages: [{ role: "user", content: question }],
-        maxOutputTokens: 300,
-      });
-    } catch (error) {
-      answer.textContent = error?.message || "Couldn't get an answer.";
-    }
-  });
-  node.append(head, answer, form, chat);
-  node.classList.add("on");
-  input.focus();
-}
-
-/** Wires the Share and Ask buttons; current() gives the card on screen. */
+/** Wires the Share button; current() gives the slide on screen. */
 export function tools(phone, current) {
   for (const id of ["tools", "sheet", "toast"]) {
     document.getElementById(id).addEventListener("click", (event) => event.stopPropagation());
   }
   document.getElementById("share").addEventListener("click", () => share(phone, current().kicker || "Messages Wrapped"));
-  document.getElementById("ask").addEventListener("click", () => sheet(current()));
   window.addEventListener("keydown", (event) => {
     if (document.getElementById("sheet").classList.contains("on")) event.stopImmediatePropagation();
   }, true);

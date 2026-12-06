@@ -109,11 +109,6 @@ window.addEventListener("resize", () => {
 });
 tools(phone, () => deck[at] || {});
 document.getElementById("close").addEventListener("click", closeBlend);
-document.getElementById("full").addEventListener("click", () => {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen?.().catch(() => {});
-});
-
 // The sync screen: shown while the skill is still reading and writing, checked every few seconds.
 function syncing() {
   phone.classList.add("syncing");

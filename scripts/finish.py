@@ -139,7 +139,7 @@ if ONLY:
     invite = None
     try: invite = (json.loads(subprocess.run(["blob", "platform", "getYourInviteLink"], capture_output=True, text=True, timeout=20).stdout).get("link") or {}).get("link")
     except Exception: pass
-    write({"status": "ready", "owner": OWNER, "year": int(YEAR), "only": ONLY, "blends": {ONLY: b}, "invite": invite or "https://blob.cloud", "slides": [], "context": {}, "facts": {}})
+    write({"status": "ready", "owner": OWNER, "year": int(YEAR), "only": ONLY, "blends": {ONLY: b}, "invite": invite or "https://blob.cloud", "slides": [], "context": {}})
     print(f"data.json written: the {b['name']} Blend alone. Nothing else of {OWNER}'s is in it.")
     sys.exit(0)
 
@@ -233,12 +233,6 @@ slides.append(dict(kind="blends", kicker="Your blends are ready", cards=cards, m
 if len(slides) != 9: err(f"the deck is always nine slides; {len(slides)} could be built. Fix the errors above.")
 if errors: print("FIX THESE, then run finish.py again:\n- " + "\n- ".join(errors)); sys.exit(1)
 
-# ---- what the Ask box may know: counts only, no family
-facts = {"period": f'{T["first"]} to {T["last"]}', "totals": T,
-         "top_people": [{"name": show(x["name"]), "sent": x["sent"], "received": x["received"]} for x in A["top_people"]["people"][:10]],
-         "what_they_call_me": [[x["name"], x["times"]] for x in A["what_they_call_me"]], "words_only_i_say": [[x["word"], x["sent"], x["received"]] for x in A["words_only_i_say"][:15]],
-         "curses": [[x["word"], x["times"]] for x in A["curses"]["words"]], "personality": {k: v for k, v in P.items() if k not in ("note", "hours")},
-         "group_chats": A["group_chats"]["list"][:8]}
-write({"status": "ready", "owner": OWNER, "year": int(YEAR), "slides": slides, "blends": blends, "facts": facts, "context": context_for(unroll)})
+write({"status": "ready", "owner": OWNER, "year": int(YEAR), "slides": slides, "blends": blends, "context": context_for(unroll)})
 print(f"data.json written: {len(slides)} slides, {len(blends)} blends, {len(unroll)} quotes with their threads")
 if warnings: print("Worth a look:\n- " + "\n- ".join(warnings))

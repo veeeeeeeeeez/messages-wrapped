@@ -22,11 +22,10 @@
   #bars i { flex: 1; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 30%, transparent); transition: background 0.3s ease; }
   #bars i.on { background: var(--ink); }
   #tag { position: absolute; top: 30px; left: 18px; z-index: 5; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
-  #phone.blending:not(.only) #tag { max-width: 30%; }
   #hint { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: 0.7; z-index: 5; font-weight: 600; pointer-events: none; }
   #tools { position: absolute; top: 24px; right: 14px; z-index: 6; display: flex; gap: 6px; }
   #tools button { font-size: 12px; font-weight: 800; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge); background: var(--glass); color: var(--ink); cursor: pointer; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-  #phone.syncing #ask, #phone.syncing #share, #phone:not(.blending) #close, #phone.only #close, #phone.only #ask { display: none; }
+  #phone.syncing #share, #phone:not(.blending) #close, #phone.only #close { display: none; }
 
   /* ---- a slide: its parts rise in one after another */
   #card { position: absolute; inset: 0; padding: 64px 18px 26px; display: flex; flex-direction: column; justify-content: center; z-index: 2; }
@@ -216,10 +215,6 @@
   #sheet.on { display: flex; }
   .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
   #sheet button { font-size: 13px; font-weight: 800; padding: 8px 13px; border-radius: 999px; border: 0; background: #f4ede0; color: #0e0e10; cursor: pointer; }
-  #sheet button.chat { align-self: flex-start; background: none; color: #f4ede0; padding: 0; text-decoration: underline; font-weight: 600; }
-  #sheet .answer { font-size: 16px; line-height: 1.35; font-weight: 600; overflow: auto; white-space: pre-wrap; }
-  #sheet form { display: flex; gap: 8px; }
-  #sheet input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 9px 13px; border-radius: 999px; border: 2px solid #f4ede0; background: transparent; color: #f4ede0; outline: none; }
   #sheet .cut { font-size: 12px; opacity: 0.6; }
   .thread { display: flex; flex-direction: column; gap: 6px; overflow: auto; padding: 2px 0; }
   .thread .t { display: flex; flex-direction: column; align-items: flex-start; }
@@ -232,7 +227,6 @@
   #toast.on { opacity: 1; transform: translate(-50%, 0); }
   .syncbar { height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
   .syncbar u { display: block; height: 100%; border-radius: 999px; background: var(--ink); transition: width 0.8s ease; }
-  :fullscreen #phone { width: min(100vw, 56vh); height: 100vh; border-radius: 0; }
 
   @media (max-height: 800px) {
     .mega.wrap { font-size: calc(var(--fs, 60px) * 0.84); }
@@ -265,8 +259,6 @@
     <div id="hint" class="noshot">Tap to continue</div>
     <div id="tools" class="noshot">
       <button id="close" type="button">Back</button>
-      <button id="full" type="button" title="Full screen">Full</button>
-      <button id="ask" type="button">Ask</button>
       <button id="share" type="button">Share</button>
     </div>
     <div id="sheet" class="noshot"></div>

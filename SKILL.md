@@ -20,7 +20,7 @@ mkdir -p WORK APP && cp -R SKILL/app/. APP/
 python3 -I SKILL/scripts/progress.py APP 0 4 "Opening your messages"
 ```
 
-The save prints the line that shows the app. Then make it fill their screen: `blob platform arrange` to open the app beside the chat and give its pane nearly all the width (read the arrangement it returns and set the split's sizes so the chat keeps a sliver, about 5%). Tell them, in one line, that it's syncing, takes about five minutes, and that the Full button on the app takes the whole screen. Their texts stay on the Mac: only you read excerpts, to write the words.
+The save prints the line that shows the app. Then make it fill their screen: `blob platform arrange` to open the app beside the chat and give its pane nearly all the width (read the arrangement it returns and set the split's sizes so the chat keeps a sliver, about 5%). Tell them, in one line, that it's syncing and takes about five minutes. Their texts stay on the Mac: only you read excerpts, to write the words.
 
 Call `progress.py` again as each step below starts, with the labels given. Each call saves the app, and the open page picks the change up within seconds.
 
